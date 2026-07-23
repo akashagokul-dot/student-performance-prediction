@@ -3,223 +3,550 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Student Performance Prediction System</title>
+    <title>Student Performance Prediction System (React Edition)</title>
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Chart.js for analytics -->
+    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- React & ReactDOM (Production Build) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel Standalone for JSX rendering -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-    <div class="app-container">
-        <!-- Header Banner -->
-        <header class="navbar">
-            <div class="logo">
-                <i class="fa-solid fa-graduation-cap logo-icon"></i>
-                <div class="logo-text">
-                    <h1>EduPredict AI</h1>
-                    <p>Student Performance Prediction & Analytics System</p>
-                </div>
-            </div>
-            <div class="header-badges">
-                <span class="badge badge-pulse"><i class="fa-solid fa-brain"></i> Random Forest ML Model</span>
-                <span class="badge badge-outline"><i class="fa-solid fa-circle-check"></i> Active Accuracy: ~92%</span>
-            </div>
-        </header>
+    <div id="react-root"></div>
 
-        <!-- Main Content Grid -->
-        <main class="main-grid">
-            <!-- Left Panel: Input Predictor Form -->
-            <section class="card input-card">
-                <div class="card-header">
-                    <h2><i class="fa-solid fa-sliders"></i> Student Parameter Input</h2>
-                    <p>Adjust student habits and academic indicators to predict expected score</p>
-                </div>
+    <!-- React Application Code -->
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
 
-                <form id="predictionForm" class="predictor-form">
-                    <!-- Study Hours -->
-                    <div class="form-group">
-                        <div class="label-row">
-                            <label for="study_hours"><i class="fa-solid fa-book-open"></i> Weekly Study Hours</label>
-                            <span class="val-display" id="study_hours_val">15 hrs</span>
+        // Preset scenarios for instant testing
+        const PRESETS = [
+            { id: 'top', label: '🌟 High Achiever', study_hours: 28, attendance: 96, prev_score: 90, sleep_hours: 8, tutoring_sessions: 2, extracurricular: 1 },
+            { id: 'balanced', label: '⚡ Balanced Student', study_hours: 18, attendance: 85, prev_score: 75, sleep_hours: 7.5, tutoring_sessions: 1, extracurricular: 1 },
+            { id: 'struggling', label: '⚠️ At-Risk Student', study_hours: 6, attendance: 62, prev_score: 52, sleep_hours: 5.5, tutoring_sessions: 0, extracurricular: 0 },
+            { id: 'sleep_deprived', label: '🌙 Low Sleep & High Effort', study_hours: 25, attendance: 90, prev_score: 78, sleep_hours: 4.5, tutoring_sessions: 2, extracurricular: 0 }
+        ];
+
+        // Chart Component for Feature Importances
+        const ImportanceChart = ({ data }) => {
+            const chartRef = useRef(null);
+            const chartInstance = useRef(null);
+
+            useEffect(() => {
+                if (!chartRef.current || !data) return;
+                if (chartInstance.current) chartInstance.current.destroy();
+
+                const ctx = chartRef.current.getContext('2d');
+                chartInstance.current = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: data.labels,
+                        datasets: [{
+                            label: 'Weight',
+                            data: data.values,
+                            backgroundColor: [
+                                'rgba(99, 102, 241, 0.85)',
+                                'rgba(6, 182, 212, 0.85)',
+                                'rgba(16, 185, 129, 0.85)',
+                                'rgba(139, 92, 246, 0.85)',
+                                'rgba(245, 158, 11, 0.85)',
+                                'rgba(239, 68, 68, 0.85)'
+                            ],
+                            borderColor: 'transparent',
+                            borderRadius: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => ` Importance: ${(ctx.raw * 100).toFixed(1)}%`
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                                ticks: { color: '#9ca3af' }
+                            },
+                            x: {
+                                grid: { display: false },
+                                ticks: { color: '#9ca3af' }
+                            }
+                        }
+                    }
+                });
+
+                return () => {
+                    if (chartInstance.current) chartInstance.current.destroy();
+                };
+            }, [data]);
+
+            return <canvas ref={chartRef}></canvas>;
+        };
+
+        // Chart Component for Grade Distribution
+        const DistributionChart = ({ data }) => {
+            const chartRef = useRef(null);
+            const chartInstance = useRef(null);
+
+            useEffect(() => {
+                if (!chartRef.current || !data) return;
+                if (chartInstance.current) chartInstance.current.destroy();
+
+                const ctx = chartRef.current.getContext('2d');
+                chartInstance.current = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: data.labels,
+                        datasets: [{
+                            data: data.counts,
+                            backgroundColor: [
+                                '#ef4444',
+                                '#f97316',
+                                '#f59e0b',
+                                '#3b82f6',
+                                '#6366f1',
+                                '#10b981'
+                            ],
+                            borderWidth: 2,
+                            borderColor: '#161f31'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'right',
+                                labels: { color: '#f3f4f6', padding: 12, font: { family: 'Plus Jakarta Sans' } }
+                            }
+                        }
+                    }
+                });
+
+                return () => {
+                    if (chartInstance.current) chartInstance.current.destroy();
+                };
+            }, [data]);
+
+            return <canvas ref={chartRef}></canvas>;
+        };
+
+        // Main App Component
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('predict'); // 'predict' | 'analytics'
+            const [formData, setFormData] = useState({
+                study_hours: 15,
+                attendance: 85,
+                prev_score: 75,
+                sleep_hours: 7.5,
+                tutoring_sessions: 1,
+                extracurricular: 1
+            });
+
+            const [prediction, setPrediction] = useState(null);
+            const [isPredicting, setIsPredicting] = useState(false);
+            const [analytics, setAnalytics] = useState(null);
+            const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(false);
+            const [notification, setNotification] = useState(null);
+
+            // Fetch Analytics Data
+            const fetchAnalytics = async () => {
+                setIsLoadingAnalytics(true);
+                try {
+                    const res = await fetch('/api/analytics');
+                    if (!res.ok) throw new Error('Failed to load analytics');
+                    const data = await res.json();
+                    setAnalytics(data);
+                } catch (err) {
+                    console.error("Analytics fetch error:", err);
+                } finally {
+                    setIsLoadingAnalytics(false);
+                }
+            };
+
+            useEffect(() => {
+                fetchAnalytics();
+                // Initial prediction on load
+                handlePredict(formData);
+            }, []);
+
+            const showToast = (msg) => {
+                setNotification(msg);
+                setTimeout(() => setNotification(null), 3000);
+            };
+
+            const handleInputChange = (e) => {
+                const { id, value } = e.target;
+                setFormData(prev => ({
+                    ...prev,
+                    [id]: parseFloat(value)
+                }));
+            };
+
+            const applyPreset = (preset) => {
+                const newParams = {
+                    study_hours: preset.study_hours,
+                    attendance: preset.attendance,
+                    prev_score: preset.prev_score,
+                    sleep_hours: preset.sleep_hours,
+                    tutoring_sessions: preset.tutoring_sessions,
+                    extracurricular: preset.extracurricular
+                };
+                setFormData(newParams);
+                showToast(`Applied preset: ${preset.label}`);
+                handlePredict(newParams);
+            };
+
+            const handlePredict = async (paramsToPredict = formData) => {
+                setIsPredicting(true);
+                try {
+                    const res = await fetch('/api/predict', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(paramsToPredict)
+                    });
+                    const data = await res.json();
+                    if (res.ok) {
+                        setPrediction(data);
+                    } else {
+                        showToast(data.error || "Prediction failed");
+                    }
+                } catch (err) {
+                    console.error("Predict error:", err);
+                    showToast("Server connection error");
+                } finally {
+                    setIsPredicting(false);
+                }
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                handlePredict();
+            };
+
+            return (
+                <div className="app-container">
+                    {/* Header */}
+                    <header className="navbar">
+                        <div className="logo">
+                            <i className="fa-solid fa-graduation-cap logo-icon"></i>
+                            <div className="logo-text">
+                                <h1>EduPredict AI <span className="react-tag">React</span></h1>
+                                <p>Student Performance Prediction & Analytics System</p>
+                            </div>
                         </div>
-                        <input type="range" id="study_hours" min="2" max="35" value="15" step="0.5">
-                    </div>
 
-                    <!-- Attendance -->
-                    <div class="form-group">
-                        <div class="label-row">
-                            <label for="attendance"><i class="fa-solid fa-user-check"></i> Attendance Percentage</label>
-                            <span class="val-display" id="attendance_val">85%</span>
+                        <div className="header-actions">
+                            <div className="tab-buttons">
+                                <button 
+                                    className={`tab-btn ${activeTab === 'predict' ? 'active' : ''}`}
+                                    onClick={() => setActiveTab('predict')}
+                                >
+                                    <i className="fa-solid fa-sliders"></i> Predictor
+                                </button>
+                                <button 
+                                    className={`tab-btn ${activeTab === 'analytics' ? 'active' : ''}`}
+                                    onClick={() => setActiveTab('analytics')}
+                                >
+                                    <i className="fa-solid fa-chart-pie"></i> Analytics
+                                </button>
+                            </div>
+                            <span className="badge badge-pulse"><i className="fa-solid fa-brain"></i> Random Forest ML</span>
                         </div>
-                        <input type="range" id="attendance" min="40" max="100" value="85" step="1">
-                    </div>
+                    </header>
 
-                    <!-- Previous Exam Score -->
-                    <div class="form-group">
-                        <div class="label-row">
-                            <label for="prev_score"><i class="fa-solid fa-chart-line"></i> Previous Exam Score</label>
-                            <span class="val-display" id="prev_score_val">75%</span>
+                    {/* Toast Notification */}
+                    {notification && (
+                        <div className="toast-notification">
+                            <i className="fa-solid fa-circle-check"></i> {notification}
                         </div>
-                        <input type="range" id="prev_score" min="30" max="100" value="75" step="1">
-                    </div>
+                    )}
 
-                    <!-- Sleep Hours -->
-                    <div class="form-group">
-                        <div class="label-row">
-                            <label for="sleep_hours"><i class="fa-solid fa-bed"></i> Sleep Hours / Night</label>
-                            <span class="val-display" id="sleep_hours_val">7.5 hrs</span>
-                        </div>
-                        <input type="range" id="sleep_hours" min="4" max="10" value="7.5" step="0.5">
-                    </div>
-
-                    <!-- Tutoring Sessions -->
-                    <div class="form-row-2col">
-                        <div class="form-group">
-                            <label for="tutoring_sessions"><i class="fa-solid fa-chalkboard-user"></i> Weekly Tutoring</label>
-                            <select id="tutoring_sessions">
-                                <option value="0">0 Sessions</option>
-                                <option value="1" selected>1 Session/week</option>
-                                <option value="2">2 Sessions/week</option>
-                                <option value="3">3 Sessions/week</option>
-                                <option value="4">4+ Sessions/week</option>
-                            </select>
-                        </div>
-
-                        <!-- Extracurricular -->
-                        <div class="form-group">
-                            <label for="extracurricular"><i class="fa-solid fa-person-running"></i> Extracurriculars</label>
-                            <select id="extracurricular">
-                                <option value="1" selected>Yes (Participating)</option>
-                                <option value="0">No (None)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <button type="submit" id="predictBtn" class="btn btn-primary">
-                        <i class="fa-solid fa-wand-magic-sparkles"></i> Predict Student Performance
-                    </button>
-                </form>
-            </section>
-
-            <!-- Right Panel: Prediction Results -->
-            <section class="card result-card">
-                <div class="card-header">
-                    <h2><i class="fa-solid fa-square-poll-vertical"></i> Prediction Output</h2>
-                    <p>Machine Learning predicted grade, risk status, and actionable recommendations</p>
-                </div>
-
-                <div id="resultContent" class="result-content">
-                    <!-- Gauge Score Display -->
-                    <div class="score-display-box">
-                        <div class="gauge-wrapper">
-                            <div class="radial-progress" id="scoreGauge" style="--percentage: 0%">
-                                <div class="inner-circle">
-                                    <span class="score-number" id="predictedScore">--</span>
-                                    <span class="score-unit">/ 100</span>
+                    {/* Tab 1: Predictor Workspace */}
+                    {activeTab === 'predict' && (
+                        <main className="main-grid">
+                            {/* Left Panel: Input Form */}
+                            <section className="card input-card">
+                                <div className="card-header">
+                                    <h2><i class="fa-solid fa-sliders"></i> Student Inputs</h2>
+                                    <p>Adjust parameters or pick a preset scenario</p>
                                 </div>
+
+                                {/* Preset Buttons */}
+                                <div className="presets-bar">
+                                    <span className="presets-title">Presets:</span>
+                                    {PRESETS.map(p => (
+                                        <button key={p.id} className="btn-preset" onClick={() => applyPreset(p)}>
+                                            {p.label}
+                                        </button>
+                                    ))}
+                                </div>
+
+                                <form onSubmit={handleSubmit} className="predictor-form">
+                                    {/* Study Hours */}
+                                    <div className="form-group">
+                                        <div className="label-row">
+                                            <label htmlFor="study_hours"><i className="fa-solid fa-book-open"></i> Weekly Study Hours</label>
+                                            <span className="val-display">{formData.study_hours} hrs</span>
+                                        </div>
+                                        <input 
+                                            type="range" 
+                                            id="study_hours" 
+                                            min="2" 
+                                            max="35" 
+                                            step="0.5"
+                                            value={formData.study_hours}
+                                            onChange={handleInputChange}
+                                        />
+                                    </div>
+
+                                    {/* Attendance */}
+                                    <div className="form-group">
+                                        <div className="label-row">
+                                            <label htmlFor="attendance"><i className="fa-solid fa-user-check"></i> Attendance Percentage</label>
+                                            <span className="val-display">{formData.attendance}%</span>
+                                        </div>
+                                        <input 
+                                            type="range" 
+                                            id="attendance" 
+                                            min="40" 
+                                            max="100" 
+                                            step="1"
+                                            value={formData.attendance}
+                                            onChange={handleInputChange}
+                                        />
+                                    </div>
+
+                                    {/* Previous Exam */}
+                                    <div className="form-group">
+                                        <div className="label-row">
+                                            <label htmlFor="prev_score"><i className="fa-solid fa-chart-line"></i> Previous Exam Score</label>
+                                            <span className="val-display">{formData.prev_score}%</span>
+                                        </div>
+                                        <input 
+                                            type="range" 
+                                            id="prev_score" 
+                                            min="30" 
+                                            max="100" 
+                                            step="1"
+                                            value={formData.prev_score}
+                                            onChange={handleInputChange}
+                                        />
+                                    </div>
+
+                                    {/* Sleep Hours */}
+                                    <div className="form-group">
+                                        <div className="label-row">
+                                            <label htmlFor="sleep_hours"><i className="fa-solid fa-bed"></i> Sleep Hours / Night</label>
+                                            <span className="val-display">{formData.sleep_hours} hrs</span>
+                                        </div>
+                                        <input 
+                                            type="range" 
+                                            id="sleep_hours" 
+                                            min="4" 
+                                            max="10" 
+                                            step="0.5"
+                                            value={formData.sleep_hours}
+                                            onChange={handleInputChange}
+                                        />
+                                    </div>
+
+                                    {/* Tutoring & Extracurriculars */}
+                                    <div className="form-row-2col">
+                                        <div className="form-group">
+                                            <label htmlFor="tutoring_sessions"><i className="fa-solid fa-chalkboard-user"></i> Weekly Tutoring</label>
+                                            <select 
+                                                id="tutoring_sessions" 
+                                                value={formData.tutoring_sessions}
+                                                onChange={handleInputChange}
+                                            >
+                                                <option value="0">0 Sessions</option>
+                                                <option value="1">1 Session/wk</option>
+                                                <option value="2">2 Sessions/wk</option>
+                                                <option value="3">3 Sessions/wk</option>
+                                                <option value="4">4+ Sessions/wk</option>
+                                            </select>
+                                        </div>
+
+                                        <div className="form-group">
+                                            <label htmlFor="extracurricular"><i className="fa-solid fa-person-running"></i> Extracurriculars</label>
+                                            <select 
+                                                id="extracurricular" 
+                                                value={formData.extracurricular}
+                                                onChange={handleInputChange}
+                                            >
+                                                <option value="1">Yes (Active)</option>
+                                                <option value="0">No (None)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <button type="submit" className="btn btn-primary" disabled={isPredicting}>
+                                        {isPredicting ? (
+                                            <span><i className="fa-solid fa-spinner fa-spin"></i> Calculating...</span>
+                                        ) : (
+                                            <span><i className="fa-solid fa-wand-magic-sparkles"></i> Run ML Prediction</span>
+                                        )}
+                                    </button>
+                                </form>
+                            </section>
+
+                            {/* Right Panel: Prediction Results */}
+                            <section className="card result-card">
+                                <div className="card-header">
+                                    <h2><i className="fa-solid fa-square-poll-vertical"></i> AI Score Prediction</h2>
+                                    <p>Machine Learning output & tailored performance advice</p>
+                                </div>
+
+                                {prediction ? (
+                                    <div className="result-content">
+                                        <div className="score-display-box">
+                                            <div className="gauge-wrapper">
+                                                <div 
+                                                    className="radial-progress" 
+                                                    style={{ '--percentage': `${prediction.predicted_score}%` }}
+                                                >
+                                                    <div className="inner-circle">
+                                                        <span className="score-number">{prediction.predicted_score}</span>
+                                                        <span className="score-unit">/ 100</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="score-details">
+                                                <div className="grade-pill-container">
+                                                    <span className="grade-badge">Grade {prediction.grade}</span>
+                                                    <span className="grade-label">{prediction.grade_label}</span>
+                                                </div>
+
+                                                <div className="risk-meter">
+                                                    <span className="risk-title">Academic Risk:</span>
+                                                    <span 
+                                                        className="risk-badge" 
+                                                        style={{ backgroundColor: `${prediction.risk_color}22`, color: prediction.risk_color, borderColor: prediction.risk_color }}
+                                                    >
+                                                        {prediction.risk_level} Risk
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="recommendations-box">
+                                            <h3><i className="fa-solid fa-lightbulb"></i> Actionable AI Advice</h3>
+                                            <ul className="recommendations-list">
+                                                {prediction.recommendations.map((rec, i) => (
+                                                    <li key={i}>
+                                                        <i className="fa-solid fa-circle-check text-success"></i> {rec}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="loading-state">
+                                        <i className="fa-solid fa-brain fa-bounce"></i>
+                                        <p>Adjust settings and click predict to view AI evaluation...</p>
+                                    </div>
+                                )}
+                            </section>
+                        </main>
+                    )}
+
+                    {/* Tab 2: Analytics & Model Performance */}
+                    {activeTab === 'analytics' && (
+                        <section className="analytics-section">
+                            <div className="section-title">
+                                <h2><i className="fa-solid fa-chart-pie"></i> Dataset & Feature Analytics</h2>
+                                <p>Random Forest model weight distributions across 1,200 student records</p>
                             </div>
-                        </div>
 
-                        <div class="score-details">
-                            <div class="grade-pill-container">
-                                <span class="grade-badge" id="gradeBadge">Grade --</span>
-                                <span class="grade-label" id="gradeLabel">Pending Input</span>
-                            </div>
+                            {analytics ? (
+                                <>
+                                    <div className="analytics-grid">
+                                        <div className="stat-card">
+                                            <div className="stat-icon icon-blue"><i className="fa-solid fa-users"></i></div>
+                                            <div className="stat-info">
+                                                <span className="stat-value">{analytics.total_students.toLocaleString()}</span>
+                                                <span className="stat-label">Students Analyzed</span>
+                                            </div>
+                                        </div>
 
-                            <div class="risk-meter">
-                                <span class="risk-title">Academic Risk:</span>
-                                <span class="risk-badge" id="riskBadge">--</span>
-                            </div>
-                        </div>
-                    </div>
+                                        <div className="stat-card">
+                                            <div className="stat-icon icon-green"><i className="fa-solid fa-award"></i></div>
+                                            <div className="stat-info">
+                                                <span className="stat-value">{analytics.average_score}%</span>
+                                                <span className="stat-label">Average Final Score</span>
+                                            </div>
+                                        </div>
 
-                    <!-- AI Recommendations -->
-                    <div class="recommendations-box">
-                        <h3><i class="fa-solid fa-lightbulb"></i> AI Personalized Advice</h3>
-                        <ul id="recommendationsList" class="recommendations-list">
-                            <li><i class="fa-solid fa-circle-info"></i> Adjust sliders on the left and click "Predict Student Performance" to see AI guidance.</li>
-                        </ul>
-                    </div>
+                                        <div className="stat-card">
+                                            <div className="stat-icon icon-purple"><i className="fa-solid fa-clock"></i></div>
+                                            <div className="stat-info">
+                                                <span className="stat-value">{analytics.average_study_hours} hrs</span>
+                                                <span className="stat-label">Avg Study / Week</span>
+                                            </div>
+                                        </div>
+
+                                        <div className="stat-card">
+                                            <div className="stat-icon icon-orange"><i className="fa-solid fa-calendar-check"></i></div>
+                                            <div className="stat-info">
+                                                <span className="stat-value">{analytics.average_attendance}%</span>
+                                                <span className="stat-label">Avg Attendance</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="charts-grid">
+                                        <div className="card chart-card">
+                                            <h3><i className="fa-solid fa-scale-balanced"></i> Feature Importance Breakdown</h3>
+                                            <p className="chart-subtitle">Random Forest Feature Weight Contributions</p>
+                                            <div className="chart-container">
+                                                <ImportanceChart data={analytics.feature_importances} />
+                                            </div>
+                                        </div>
+
+                                        <div className="card chart-card">
+                                            <h3><i className="fa-solid fa-chart-column"></i> Dataset Grade Spread</h3>
+                                            <p className="chart-subtitle">Distribution across academic grades</p>
+                                            <div className="chart-container">
+                                                <DistributionChart data={analytics.score_distribution} />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="loading-state">
+                                    <i className="fa-solid fa-spinner fa-spin"></i>
+                                    <p>Loading analytics data from backend...</p>
+                                </div>
+                            )}
+                        </section>
+                    )}
+
+                    {/* Footer */}
+                    <footer className="footer">
+                        <p>Built with <i className="fa-solid fa-heart heart-icon"></i> using React 18, Python, Scikit-Learn & Flask REST API | Student Performance Prediction</p>
+                    </footer>
                 </div>
-            </section>
-        </main>
+            );
+        };
 
-        <!-- Analytics Section -->
-        <section class="analytics-section">
-            <div class="section-title">
-                <h2><i class="fa-solid fa-chart-pie"></i> Model Analytics & Dataset Insights</h2>
-                <p>Global student metrics and Random Forest feature importance weights</p>
-            </div>
-
-            <div class="analytics-grid">
-                <!-- Stat Cards -->
-                <div class="stat-card">
-                    <div class="stat-icon icon-blue"><i class="fa-solid fa-users"></i></div>
-                    <div class="stat-info">
-                        <span class="stat-value" id="statTotalStudents">1,200</span>
-                        <span class="stat-label">Students Analyzed</span>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-icon icon-green"><i class="fa-solid fa-award"></i></div>
-                    <div class="stat-info">
-                        <span class="stat-value" id="statAvgScore">74.5%</span>
-                        <span class="stat-label">Average Class Score</span>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-icon icon-purple"><i class="fa-solid fa-clock"></i></div>
-                    <div class="stat-info">
-                        <span class="stat-value" id="statAvgStudy">18.4 hrs</span>
-                        <span class="stat-label">Avg Study / Week</span>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-icon icon-orange"><i class="fa-solid fa-calendar-check"></i></div>
-                    <div class="stat-info">
-                        <span class="stat-value" id="statAvgAttendance">81.2%</span>
-                        <span class="stat-label">Avg Attendance</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="charts-grid">
-                <!-- Feature Importance Chart -->
-                <div class="card chart-card">
-                    <h3><i class="fa-solid fa-scale-balanced"></i> Feature Importance Breakdown</h3>
-                    <p class="chart-subtitle">Which factors influence the student's final score the most?</p>
-                    <div class="chart-container">
-                        <canvas id="importanceChart"></canvas>
-                    </div>
-                </div>
-
-                <!-- Grade Distribution Chart -->
-                <div class="card chart-card">
-                    <h3><i class="fa-solid fa-chart-column"></i> Dataset Grade Distribution</h3>
-                    <p class="chart-subtitle">Distribution of overall student grades across the dataset</p>
-                    <div class="chart-container">
-                        <canvas id="distributionChart"></canvas>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Footer -->
-        <footer class="footer">
-            <p>Built with <i class="fa-solid fa-heart heart-icon"></i> using Python, Scikit-Learn, Flask & Modern Web Tech | Student Performance Prediction System</p>
-        </footer>
-    </div>
-
-    <!-- Custom JS -->
-    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+        // Render React Root
+        const root = ReactDOM.createRoot(document.getElementById('react-root'));
+        root.render(<App />);
+    </script>
 </body>
 </html>
