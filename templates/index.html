@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Performance Prediction System</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js for analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header Banner -->
+        <header class="navbar">
+            <div class="logo">
+                <i class="fa-solid fa-graduation-cap logo-icon"></i>
+                <div class="logo-text">
+                    <h1>EduPredict AI</h1>
+                    <p>Student Performance Prediction & Analytics System</p>
+                </div>
+            </div>
+            <div class="header-badges">
+                <span class="badge badge-pulse"><i class="fa-solid fa-brain"></i> Random Forest ML Model</span>
+                <span class="badge badge-outline"><i class="fa-solid fa-circle-check"></i> Active Accuracy: ~92%</span>
+            </div>
+        </header>
+
+        <!-- Main Content Grid -->
+        <main class="main-grid">
+            <!-- Left Panel: Input Predictor Form -->
+            <section class="card input-card">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-sliders"></i> Student Parameter Input</h2>
+                    <p>Adjust student habits and academic indicators to predict expected score</p>
+                </div>
+
+                <form id="predictionForm" class="predictor-form">
+                    <!-- Study Hours -->
+                    <div class="form-group">
+                        <div class="label-row">
+                            <label for="study_hours"><i class="fa-solid fa-book-open"></i> Weekly Study Hours</label>
+                            <span class="val-display" id="study_hours_val">15 hrs</span>
+                        </div>
+                        <input type="range" id="study_hours" min="2" max="35" value="15" step="0.5">
+                    </div>
+
+                    <!-- Attendance -->
+                    <div class="form-group">
+                        <div class="label-row">
+                            <label for="attendance"><i class="fa-solid fa-user-check"></i> Attendance Percentage</label>
+                            <span class="val-display" id="attendance_val">85%</span>
+                        </div>
+                        <input type="range" id="attendance" min="40" max="100" value="85" step="1">
+                    </div>
+
+                    <!-- Previous Exam Score -->
+                    <div class="form-group">
+                        <div class="label-row">
+                            <label for="prev_score"><i class="fa-solid fa-chart-line"></i> Previous Exam Score</label>
+                            <span class="val-display" id="prev_score_val">75%</span>
+                        </div>
+                        <input type="range" id="prev_score" min="30" max="100" value="75" step="1">
+                    </div>
+
+                    <!-- Sleep Hours -->
+                    <div class="form-group">
+                        <div class="label-row">
+                            <label for="sleep_hours"><i class="fa-solid fa-bed"></i> Sleep Hours / Night</label>
+                            <span class="val-display" id="sleep_hours_val">7.5 hrs</span>
+                        </div>
+                        <input type="range" id="sleep_hours" min="4" max="10" value="7.5" step="0.5">
+                    </div>
+
+                    <!-- Tutoring Sessions -->
+                    <div class="form-row-2col">
+                        <div class="form-group">
+                            <label for="tutoring_sessions"><i class="fa-solid fa-chalkboard-user"></i> Weekly Tutoring</label>
+                            <select id="tutoring_sessions">
+                                <option value="0">0 Sessions</option>
+                                <option value="1" selected>1 Session/week</option>
+                                <option value="2">2 Sessions/week</option>
+                                <option value="3">3 Sessions/week</option>
+                                <option value="4">4+ Sessions/week</option>
+                            </select>
+                        </div>
+
+                        <!-- Extracurricular -->
+                        <div class="form-group">
+                            <label for="extracurricular"><i class="fa-solid fa-person-running"></i> Extracurriculars</label>
+                            <select id="extracurricular">
+                                <option value="1" selected>Yes (Participating)</option>
+                                <option value="0">No (None)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="predictBtn" class="btn btn-primary">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Predict Student Performance
+                    </button>
+                </form>
+            </section>
+
+            <!-- Right Panel: Prediction Results -->
+            <section class="card result-card">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-square-poll-vertical"></i> Prediction Output</h2>
+                    <p>Machine Learning predicted grade, risk status, and actionable recommendations</p>
+                </div>
+
+                <div id="resultContent" class="result-content">
+                    <!-- Gauge Score Display -->
+                    <div class="score-display-box">
+                        <div class="gauge-wrapper">
+                            <div class="radial-progress" id="scoreGauge" style="--percentage: 0%">
+                                <div class="inner-circle">
+                                    <span class="score-number" id="predictedScore">--</span>
+                                    <span class="score-unit">/ 100</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="score-details">
+                            <div class="grade-pill-container">
+                                <span class="grade-badge" id="gradeBadge">Grade --</span>
+                                <span class="grade-label" id="gradeLabel">Pending Input</span>
+                            </div>
+
+                            <div class="risk-meter">
+                                <span class="risk-title">Academic Risk:</span>
+                                <span class="risk-badge" id="riskBadge">--</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- AI Recommendations -->
+                    <div class="recommendations-box">
+                        <h3><i class="fa-solid fa-lightbulb"></i> AI Personalized Advice</h3>
+                        <ul id="recommendationsList" class="recommendations-list">
+                            <li><i class="fa-solid fa-circle-info"></i> Adjust sliders on the left and click "Predict Student Performance" to see AI guidance.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Analytics Section -->
+        <section class="analytics-section">
+            <div class="section-title">
+                <h2><i class="fa-solid fa-chart-pie"></i> Model Analytics & Dataset Insights</h2>
+                <p>Global student metrics and Random Forest feature importance weights</p>
+            </div>
+
+            <div class="analytics-grid">
+                <!-- Stat Cards -->
+                <div class="stat-card">
+                    <div class="stat-icon icon-blue"><i class="fa-solid fa-users"></i></div>
+                    <div class="stat-info">
+                        <span class="stat-value" id="statTotalStudents">1,200</span>
+                        <span class="stat-label">Students Analyzed</span>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon icon-green"><i class="fa-solid fa-award"></i></div>
+                    <div class="stat-info">
+                        <span class="stat-value" id="statAvgScore">74.5%</span>
+                        <span class="stat-label">Average Class Score</span>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon icon-purple"><i class="fa-solid fa-clock"></i></div>
+                    <div class="stat-info">
+                        <span class="stat-value" id="statAvgStudy">18.4 hrs</span>
+                        <span class="stat-label">Avg Study / Week</span>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon icon-orange"><i class="fa-solid fa-calendar-check"></i></div>
+                    <div class="stat-info">
+                        <span class="stat-value" id="statAvgAttendance">81.2%</span>
+                        <span class="stat-label">Avg Attendance</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <!-- Feature Importance Chart -->
+                <div class="card chart-card">
+                    <h3><i class="fa-solid fa-scale-balanced"></i> Feature Importance Breakdown</h3>
+                    <p class="chart-subtitle">Which factors influence the student's final score the most?</p>
+                    <div class="chart-container">
+                        <canvas id="importanceChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Grade Distribution Chart -->
+                <div class="card chart-card">
+                    <h3><i class="fa-solid fa-chart-column"></i> Dataset Grade Distribution</h3>
+                    <p class="chart-subtitle">Distribution of overall student grades across the dataset</p>
+                    <div class="chart-container">
+                        <canvas id="distributionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Built with <i class="fa-solid fa-heart heart-icon"></i> using Python, Scikit-Learn, Flask & Modern Web Tech | Student Performance Prediction System</p>
+        </footer>
+    </div>
+
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
